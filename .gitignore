@@ -21,3 +21,7 @@ __pycache__/
 *.swp
 *.swo
 *.log
+
+# SQLite WAL sidecar files (project.db itself stays tracked)
+project.db-wal
+project.db-shm
