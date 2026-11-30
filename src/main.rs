@@ -17,6 +17,7 @@ mod ui_modals;
 mod updater;
 mod version;
 mod video;
+mod why;
 
 use app::QnBenchApp;
 #[cfg(not(target_arch = "wasm32"))]

@@ -10,6 +10,7 @@ pub struct DeckAction {
     pub toggle_sandbox: bool,
     pub open_qkd_inspector: bool,
     pub open_hint: bool,
+    pub open_why: bool,
     pub open_lab_report: bool,
     pub open_video: bool,
 }
@@ -46,6 +47,7 @@ pub fn draw_telemetry_deck(ui: &mut Ui, sim: &mut BenchSim, has_video: bool) -> 
         toggle_sandbox: false,
         open_qkd_inspector: false,
         open_hint: false,
+        open_why: false,
         open_lab_report: false,
         open_video: false,
     };
@@ -272,6 +274,19 @@ pub fn draw_telemetry_deck(ui: &mut Ui, sim: &mut BenchSim, has_video: bool) -> 
             }
 
             if !sim.sandbox_mode {
+                let w_btn = egui::Button::new(egui::RichText::new("WHY").strong().size(9.0).color(ACCENT_TEAL))
+                    .fill(Color32::from_rgb(14, 38, 40))
+                    .stroke(Stroke::new(1.0_f32, ACCENT_TEAL))
+                    .corner_radius(CornerRadius::same(4))
+                    .min_size(Vec2::new(if narrow { 28.0 } else { 34.0 }, 20.0));
+                if ui
+                    .add(w_btn)
+                    .on_hover_text("Why this lab matters in real-world quantum networking [W]")
+                    .clicked()
+                {
+                    action.open_why = true;
+                }
+
                 let is_fault = sim.sim_state == SimState::Fault;
                 let h_bg = if is_fault { Color32::from_rgb(50, 38, 16) } else { Color32::from_rgb(20, 28, 40) };
                 let h_bd = if is_fault { ACCENT_AMBER } else { GRID_LINE };

@@ -781,6 +781,7 @@ pub struct HardwareDoc {
 pub enum Overlay {
     None,
     Level(usize),
+    Why(usize),
     Comp(&'static str),
     UiHelp,
     Glossary,

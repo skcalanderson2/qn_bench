@@ -229,8 +229,13 @@ impl QnBenchApp {
                         self.sfx.play(SfxEvent::Select);
                         return;
                     }
-                } else if matches!(self.overlay, Overlay::Level(_) | Overlay::Comp(_)) {
+                } else if matches!(self.overlay, Overlay::Level(_) | Overlay::Why(_) | Overlay::Comp(_)) {
                     if let Overlay::Level(idx) = self.overlay {
+                        if ctx.input(|i| !i.modifiers.command && !i.modifiers.ctrl && i.key_pressed(Key::W)) {
+                            self.overlay = Overlay::Why(idx);
+                            self.sfx.play(SfxEvent::Select);
+                            return;
+                        }
                         if ctx.input(|i| !i.modifiers.command && !i.modifiers.ctrl && i.key_pressed(Key::T)) {
                             self.overlay = Overlay::Glossary;
                             self.sfx.play(SfxEvent::Select);
@@ -242,6 +247,29 @@ impl QnBenchApp {
                                 self.sfx.play(SfxEvent::Select);
                                 return;
                             }
+                        }
+                    } else if let Overlay::Why(idx) = self.overlay {
+                        if ctx.input(|i| !i.modifiers.command && !i.modifiers.ctrl && i.key_pressed(Key::H)) {
+                            self.overlay = Overlay::Level(idx);
+                            self.sfx.play(SfxEvent::Select);
+                            return;
+                        }
+                        if ctx.input(|i| !i.modifiers.command && !i.modifiers.ctrl && i.key_pressed(Key::T)) {
+                            self.overlay = Overlay::Glossary;
+                            self.sfx.play(SfxEvent::Select);
+                            return;
+                        }
+                        if ctx.input(|i| i.key_pressed(Key::V)) {
+                            if let Some(vid) = self.videos.id_for_level(idx) {
+                                open_lab_video(self.sim.levels[idx].title, vid);
+                                self.sfx.play(SfxEvent::Select);
+                                return;
+                            }
+                        }
+                        if ctx.input(|i| i.key_pressed(Key::W) || i.key_pressed(Key::Enter) || i.key_pressed(Key::Space)) {
+                            self.overlay = Overlay::None;
+                            self.sfx.play(SfxEvent::Select);
+                            return;
                         }
                     }
                     if ctx.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Space) || i.key_pressed(Key::H)) {
@@ -257,7 +285,7 @@ impl QnBenchApp {
             return;
         }
 
-        let (fire, reset, pause, step_dot, ui_help_f1, glossary_t, help, hint_i, video_v, align_l, report_g, erase_x, a11y_c, undo_k, redo_k, enter_next, qkd_k, update_u, mute, sandbox_s, rot_ccw, rot_cw, prev_l, next_l, num_jump) = ctx.input(|i| {
+        let (fire, reset, pause, step_dot, ui_help_f1, glossary_t, help, why_w, hint_i, video_v, align_l, report_g, erase_x, a11y_c, undo_k, redo_k, enter_next, qkd_k, update_u, mute, sandbox_s, rot_ccw, rot_cw, prev_l, next_l, num_jump) = ctx.input(|i| {
             let mut jump = None;
             let num_keys = [
                 Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4,
@@ -282,6 +310,7 @@ impl QnBenchApp {
                 i.key_pressed(Key::F1) || (i.modifiers.shift && i.key_pressed(Key::Slash)),
                 !cmd && i.key_pressed(Key::T),
                 i.key_pressed(Key::H),
+                !cmd && i.key_pressed(Key::W),
                 i.key_pressed(Key::I),
                 !cmd && i.key_pressed(Key::V),
                 i.key_pressed(Key::L),
@@ -338,6 +367,9 @@ impl QnBenchApp {
         } else if hint_i && !self.sim.sandbox_mode {
             self.sim.hint_tier = self.sim.hint_tier.max(1);
             self.overlay = Overlay::Level(self.sim.level_idx);
+            self.sfx.play(SfxEvent::Select);
+        } else if why_w && !self.sim.sandbox_mode {
+            self.overlay = Overlay::Why(self.sim.level_idx);
             self.sfx.play(SfxEvent::Select);
         } else if enter_next && self.sim.level_complete && !self.sim.sandbox_mode {
             self.sfx.play(SfxEvent::Select);
@@ -492,19 +524,20 @@ impl eframe::App for QnBenchApp {
                         ui.label(RichText::new("COMPONENTS").strong().size(16.0).color(TEXT_WHITE));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 5.0;
                         let sfx_on = self.sfx.is_active();
                         let m_bg = if sfx_on { Color32::from_rgb(24, 46, 56) } else { Color32::from_rgb(36, 26, 32) };
                         let m_bd = if sfx_on { ACCENT_CYAN } else { TEXT_MUTED };
                         let m_btn = egui::Button::new(
                             RichText::new(if sfx_on { "SFX: ON" } else { "SFX: OFF" })
                                 .strong()
-                                .size(10.5)
+                                .size(10.0)
                                 .color(if sfx_on { ACCENT_CYAN } else { TEXT_MUTED }),
                         )
                         .fill(m_bg)
                         .stroke(Stroke::new(1.0_f32, m_bd))
                         .corner_radius(CornerRadius::same(5))
-                        .min_size(Vec2::new(66.0, 24.0));
+                        .min_size(Vec2::new(60.0, 24.0));
                         if ui.add(m_btn).clicked() {
                             self.sfx.toggle_mute();
                         }
@@ -521,17 +554,31 @@ impl eframe::App for QnBenchApp {
                                 self.sfx.play(SfxEvent::Select);
                             }
                         } else {
-                            let i_btn = egui::Button::new(RichText::new("BRIEFING").strong().size(10.5).color(ACCENT_CYAN))
+                            let i_btn = egui::Button::new(RichText::new("BRIEFING").strong().size(10.0).color(ACCENT_CYAN))
                                 .fill(Color32::from_rgb(22, 34, 50))
                                 .stroke(Stroke::new(1.0_f32, ACCENT_CYAN))
                                 .corner_radius(CornerRadius::same(5))
-                                .min_size(Vec2::new(66.0, 24.0));
+                                .min_size(Vec2::new(62.0, 24.0));
                             if ui
                                 .add(i_btn)
                                 .on_hover_text("Open Current Level Briefing & Hints [H]")
                                 .clicked()
                             {
                                 self.overlay = Overlay::Level(self.sim.level_idx);
+                                self.sfx.play(SfxEvent::Select);
+                            }
+
+                            let w_btn = egui::Button::new(RichText::new("WHY").strong().size(10.0).color(ACCENT_TEAL))
+                                .fill(Color32::from_rgb(14, 38, 40))
+                                .stroke(Stroke::new(1.0_f32, ACCENT_TEAL))
+                                .corner_radius(CornerRadius::same(5))
+                                .min_size(Vec2::new(40.0, 24.0));
+                            if ui
+                                .add(w_btn)
+                                .on_hover_text("Why this lab matters in real-world quantum networking [W]")
+                                .clicked()
+                            {
+                                self.overlay = Overlay::Why(self.sim.level_idx);
                                 self.sfx.play(SfxEvent::Select);
                             }
                         }
@@ -1079,6 +1126,10 @@ impl eframe::App for QnBenchApp {
                 if action.open_hint && !self.sim.sandbox_mode {
                     self.sim.hint_tier = self.sim.hint_tier.max(1);
                     self.overlay = Overlay::Level(self.sim.level_idx);
+                    self.sfx.play(SfxEvent::Select);
+                }
+                if action.open_why && !self.sim.sandbox_mode {
+                    self.overlay = Overlay::Why(self.sim.level_idx);
                     self.sfx.play(SfxEvent::Select);
                 }
                 if action.open_lab_report {

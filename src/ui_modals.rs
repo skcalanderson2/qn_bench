@@ -12,6 +12,7 @@ use crate::qkd::{hex_upper, QkdVerdict};
 use crate::render_bench::draw_tile_schematic;
 use crate::sim::{BenchSim, SfxEvent};
 use crate::video::{open_lab_video, VideoCatalog};
+use crate::why::lab_why;
 use egui::{Color32, CornerRadius, RichText, Stroke, Ui, Vec2};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -92,6 +93,7 @@ pub fn draw_modal_overlay(
             let total_levels = sim.levels.len();
             let mut close = false;
             let mut open_glossary = false;
+            let mut open_why = false;
             let scroll_h = (screen.height() - 190.0).clamp(220.0, 500.0);
             egui::Window::new("experiment_briefing")
                 .order(egui::Order::Foreground)
@@ -216,41 +218,197 @@ pub fn draw_modal_overlay(
 
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
                         let yt_id = videos.id_for_level(idx);
                         if let Some(vid) = yt_id {
-                            let v_btn = egui::Button::new(RichText::new("▶ WATCH VIDEO GUIDE [V]").strong().size(12.5).color(TEXT_WHITE))
+                            let v_btn = egui::Button::new(RichText::new("VIDEO GUIDE [V]").strong().size(12.0).color(TEXT_WHITE))
                                 .fill(Color32::from_rgb(168, 28, 42))
                                 .stroke(Stroke::new(1.0_f32, ACCENT_RED))
                                 .corner_radius(CornerRadius::same(7))
-                                .min_size(Vec2::new(200.0, 36.0));
+                                .min_size(Vec2::new(146.0, 36.0));
                             if ui.add(v_btn).on_hover_text("Watch the narrated conceptual lab video on YouTube").clicked() {
                                 open_lab_video(lvl_title, vid);
                                 sim.pending_sfx.push(SfxEvent::Select);
                             }
                         }
+                        let w_btn = egui::Button::new(RichText::new("WHY [W]").strong().size(12.0).color(ACCENT_TEAL))
+                            .fill(Color32::from_rgb(14, 38, 40))
+                            .stroke(Stroke::new(1.0_f32, ACCENT_TEAL))
+                            .corner_radius(CornerRadius::same(7))
+                            .min_size(Vec2::new(82.0, 36.0));
+                        if ui
+                            .add(w_btn)
+                            .on_hover_text("Why this lab matters in real-world quantum networking [W]")
+                            .clicked()
+                        {
+                            open_why = true;
+                        }
                         if idx == 0 {
-                            let g_btn = egui::Button::new(RichText::new("GLOSSARY [T]").strong().size(12.5).color(ACCENT_AMBER))
+                            let g_btn = egui::Button::new(RichText::new("GLOSSARY [T]").strong().size(12.0).color(ACCENT_AMBER))
                                 .fill(Color32::from_rgb(36, 28, 18))
                                 .stroke(Stroke::new(1.0_f32, ACCENT_AMBER))
                                 .corner_radius(CornerRadius::same(7))
-                                .min_size(Vec2::new(132.0, 36.0));
+                                .min_size(Vec2::new(112.0, 36.0));
                             if ui.add(g_btn).on_hover_text("Browse all 60 Quantum Networking Terms & Components [T]").clicked() {
                                 open_glossary = true;
                             }
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let go_lbl = if idx == 0 { "START LAB 0  [ENTER]" } else { "BEGIN EXPERIMENT  [ENTER]" };
-                            let btn = egui::Button::new(RichText::new(go_lbl).strong().size(13.5).color(BG_DARK))
+                            let btn = egui::Button::new(RichText::new(go_lbl).strong().size(13.0).color(BG_DARK))
                                 .fill(ACCENT_CYAN)
                                 .corner_radius(CornerRadius::same(7))
-                                .min_size(Vec2::new(230.0, 36.0));
+                                .min_size(Vec2::new(206.0, 36.0));
                             if ui.add(btn).clicked() {
                                 close = true;
                             }
                         });
                     });
                 });
-            if open_glossary {
+            if open_why {
+                *overlay = Overlay::Why(idx);
+                sim.pending_sfx.push(SfxEvent::Select);
+            } else if open_glossary {
+                *overlay = Overlay::Glossary;
+                sim.pending_sfx.push(SfxEvent::Select);
+            } else if close {
+                *overlay = Overlay::None;
+                sim.pending_sfx.push(SfxEvent::Select);
+            }
+        }
+        Overlay::Why(idx) => {
+            let lvl_title = sim.levels[idx].title;
+            let why = lab_why(idx);
+            let total_levels = sim.levels.len();
+            let mut close = false;
+            let mut open_briefing = false;
+            let mut open_glossary = false;
+            let scroll_h = (screen.height() - 210.0).clamp(220.0, 480.0);
+            egui::Window::new("lab_why_matters")
+                .order(egui::Order::Foreground)
+                .title_bar(false)
+                .resizable(false)
+                .collapsible(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .min_width(680.0f32.min(screen.width() - 32.0))
+                .max_width(680.0f32.min(screen.width() - 32.0))
+                .frame(modal_frame(ACCENT_TEAL))
+                .show(ctx, |ui| {
+                    let kicker = if idx == 0 {
+                        "WHY IT MATTERS  •  LAB 0 (ORIENTATION & TERMINOLOGY)".to_string()
+                    } else {
+                        format!("WHY IT MATTERS  •  LEVEL {idx} OF {}", total_levels - 1)
+                    };
+                    ui.label(RichText::new(kicker).strong().size(11.0).color(ACCENT_TEAL));
+                    ui.label(RichText::new(lvl_title).strong().size(18.0).color(TEXT_WHITE));
+                    ui.separator();
+                    ui.add_space(4.0);
+
+                    egui::Frame::NONE
+                        .fill(Color32::from_rgb(12, 30, 34))
+                        .stroke(Stroke::new(1.0_f32, ACCENT_TEAL))
+                        .corner_radius(CornerRadius::same(7))
+                        .inner_margin(egui::Margin::symmetric(12, 8))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(why.headline).strong().size(13.5).color(TEXT_WHITE));
+                        });
+                    ui.add_space(8.0);
+
+                    egui::ScrollArea::vertical()
+                        .id_salt(("why_scroll", idx))
+                        .max_height(scroll_h)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            spec_section(
+                                ui,
+                                "ROLE IN THE WIDER QUANTUM NETWORK",
+                                ACCENT_CYAN,
+                                why.real_world_role,
+                                TEXT_WHITE,
+                            );
+                            spec_section(
+                                ui,
+                                "TECHNOLOGY & CONCEPT SPOTLIGHT",
+                                ACCENT_AMBER,
+                                why.tech_spotlight,
+                                TEXT_WHITE,
+                            );
+                            spec_section(
+                                ui,
+                                "REAL-WORLD TESTBEDS & FUTURE IMPACT",
+                                ACCENT_PURPLE,
+                                why.broader_impact,
+                                TEXT_WHITE,
+                            );
+
+                            egui::Frame::NONE
+                                .fill(Color32::from_rgb(13, 22, 26))
+                                .stroke(Stroke::new(1.0_f32, Color32::from_rgb(32, 62, 54)))
+                                .corner_radius(CornerRadius::same(7))
+                                .inner_margin(egui::Margin::symmetric(12, 8))
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    ui.label(RichText::new("KEY TAKEAWAYS").strong().size(10.5).color(ACCENT_GREEN));
+                                    ui.add_space(3.0);
+                                    for &bullet in why.key_takeaways {
+                                        ui.label(
+                                            RichText::new(format!("* {bullet}"))
+                                                .size(12.5)
+                                                .color(TEXT_WHITE),
+                                        );
+                                    }
+                                });
+                        });
+
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let b_btn = egui::Button::new(RichText::new("BRIEFING [H]").strong().size(12.0).color(ACCENT_CYAN))
+                            .fill(Color32::from_rgb(18, 32, 46))
+                            .stroke(Stroke::new(1.0_f32, ACCENT_CYAN))
+                            .corner_radius(CornerRadius::same(7))
+                            .min_size(Vec2::new(114.0, 36.0));
+                        if ui.add(b_btn).on_hover_text("Return to Experiment Briefing & Hints [H]").clicked() {
+                            open_briefing = true;
+                        }
+
+                        if let Some(vid) = videos.id_for_level(idx) {
+                            let v_btn = egui::Button::new(RichText::new("VIDEO [V]").strong().size(12.0).color(TEXT_WHITE))
+                                .fill(Color32::from_rgb(168, 28, 42))
+                                .stroke(Stroke::new(1.0_f32, ACCENT_RED))
+                                .corner_radius(CornerRadius::same(7))
+                                .min_size(Vec2::new(98.0, 36.0));
+                            if ui.add(v_btn).on_hover_text("Watch the narrated conceptual lab video on YouTube [V]").clicked() {
+                                open_lab_video(lvl_title, vid);
+                                sim.pending_sfx.push(SfxEvent::Select);
+                            }
+                        }
+
+                        let g_btn = egui::Button::new(RichText::new("GLOSSARY [T]").strong().size(12.0).color(ACCENT_AMBER))
+                            .fill(Color32::from_rgb(36, 28, 18))
+                            .stroke(Stroke::new(1.0_f32, ACCENT_AMBER))
+                            .corner_radius(CornerRadius::same(7))
+                            .min_size(Vec2::new(112.0, 36.0));
+                        if ui.add(g_btn).on_hover_text("Browse Quantum Terminology & Component Guide [T]").clicked() {
+                            open_glossary = true;
+                        }
+
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let btn = egui::Button::new(RichText::new("CLOSE  [ESC]").strong().size(13.0).color(BG_DARK))
+                                .fill(ACCENT_TEAL)
+                                .corner_radius(CornerRadius::same(7))
+                                .min_size(Vec2::new(146.0, 36.0));
+                            if ui.add(btn).clicked() {
+                                close = true;
+                            }
+                        });
+                    });
+                });
+            if open_briefing {
+                *overlay = Overlay::Level(idx);
+                sim.pending_sfx.push(SfxEvent::Select);
+            } else if open_glossary {
                 *overlay = Overlay::Glossary;
                 sim.pending_sfx.push(SfxEvent::Select);
             } else if close {
@@ -376,7 +534,7 @@ pub fn draw_modal_overlay(
                                 "3. READING THE BOTTOM TELEMETRY DECK & OSCILLOSCOPES",
                                 ACCENT_GREEN,
                                 &[
-                                    ("Header & Level Pills:", "Top row shows active level title, REPORT star tally, playback speed/pause/STEP, T+ps clock, and link state (READY / ACTIVE / LOCKED / FAULT). Second row jumps across Levels 1-20 (green = solved, gold corner pip = 3-star optimal) and SANDBOX."),
+                                    ("Header & Level Pills:", "Top row shows active level title, REPORT star tally, playback speed/pause/STEP, T+ps clock, and link state (READY / ACTIVE / LOCKED / FAULT). Second row jumps across Lab 0 and Levels 1-20 (green = solved, gold corner pip = 3-star optimal) and SANDBOX."),
                                     ("Fidelity & Raman Scopes:", "Left scope tracks quantum state fidelity vs. dashed 60% (or 90% QPU) threshold. Center scope & LED bar track Raman noise (detectors latch if noise > 10)."),
                                     ("Spectrum / HOM Dip:", "Right scope shows wavelength lock pills (1550nm / NOISE<=10 / FID) on SNSPD/QPU levels, or the Hong-Ou-Mandel Coincidence Dip (window <= 15ps) on BSM/Teleport levels."),
                                     ("QKD & AES-256 Mode:", "Levels 12-14 & 16 switch scopes to QBER / Bell CHSH (QBER <= 11%, S > 2.0), Live Basis Sifting ('+' / 'x'), and the AES-256 Engine. Click INSPECT QKD & AES-256 [K] to encrypt live custom text."),
@@ -388,7 +546,7 @@ pub fn draw_modal_overlay(
                                 "4. HINTS, VIDEO GUIDES, ACCESSIBILITY & SANDBOX",
                                 ACCENT_PURPLE,
                                 &[
-                                    ("Briefing, Hints & Videos:", "Click BRIEFING [H] for mission goals, HINT [I] for optional 2-tier spoiler-free nudges, and VIDEO [V] for the narrated YouTube conceptual lab guide."),
+                                    ("Briefing, Why, Hints & Videos:", "Click BRIEFING [H] for mission goals, WHY [W] for real-world quantum networking significance, HINT [I] for optional 2-tier spoiler-free nudges, and VIDEO [V] for the narrated YouTube conceptual lab guide."),
                                     ("Colorblind / A11Y [C]:", "Adds distinct photon shapes, numeric wavelength tags (780 / 637 / 1550), and alignment-laser dash patterns for color-vision accessibility."),
                                     ("Stars & Lab Report [G]:", "Earn 1* for solving, 2* for optimal optics (<= Par) OR zero hints, and 3* for both. Open REPORT [G] to copy a full Markdown Lab Report."),
                                     ("Free-Build Sandbox [S]:", "Place unlimited optics, channels, detectors, and rotatable emitters (Q/E to aim). Open LABS / JSON to load starter labs, clone any level, or copy a clickable #bp= browser share URL."),
@@ -423,7 +581,7 @@ pub fn draw_modal_overlay(
                                     let right_keys = [
                                         ("F1 or ?", "Open this UI Help Guide"),
                                         ("T", "Open Terminology & Component Guide"),
-                                        ("H", "Open Level Briefing / Sandbox Share"),
+                                        ("H / W", "Level Briefing / Why It Matters"),
                                         ("I", "Reveal progressive Level Hint"),
                                         ("V", "Watch YouTube Lab Video Guide"),
                                         ("G", "Open Quantum Lab Report & Stars"),
